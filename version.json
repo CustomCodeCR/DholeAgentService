@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeAgentService",
-  "version": "1.6.0",
-  "ecosystemVersion": "1.63.0",
-  "releaseId": "DH-20261116-API-ROUTES-DEFAULTS-165",
-  "releaseStatus": "candidate-ci-and-staging-pending",
-  "businessReleaseId": "DH-20261116-API-ROUTES-DEFAULTS-165"
+  "version": "1.6.1",
+  "ecosystemVersion": "1.159.1",
+  "releaseId": "DH-20261201-DEPLOYMENT-SLO",
+  "releaseStatus": "candidate-ci-staging-pending",
+  "businessReleaseId": "DH-20261201-DEPLOYMENT-SLO"
 }
