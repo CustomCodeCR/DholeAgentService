@@ -39,9 +39,47 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: [self-hosted, linux, x64, dhole]
+    runs-on: dhole-production
     timeout-minutes: 45
     steps:
+      - name: Acquire host deployment lease (exclusive)
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          lock_dir="$HOME/.local/state/dhole-deploy-locks"
+          mkdir -p "$lock_dir"
+          worker=$PPID
+          while [[ "$worker" -gt 1 && "$(ps -o comm= -p "$worker" | xargs)" != Runner.Worker ]]; do
+            worker="$(ps -o ppid= -p "$worker" | xargs)"
+            [[ "$worker" =~ ^[0-9]+$ ]] || exit 1
+          done
+          [[ "$worker" -gt 1 ]] || { echo "::error::Runner.Worker not found"; exit 1; }
+          worker_start="$(awk '{print $22}' "/proc/$worker/stat")"
+          lease_dir="$(mktemp -d "$RUNNER_TEMP/dhole-lease.XXXXXXXX")"
+          (
+            trap '' HUP
+            exec 9>"$lock_dir/host-infrastructure.lock"
+            flock -x -w 120 9 || exit 1
+            [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]] || exit 1
+            touch "$lease_dir/ready"
+            while [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]]; do sleep 1; done
+          ) </dev/null >"$lease_dir/keeper.log" 2>&1 &
+          keeper=$!
+          keeper_start="$(awk '{print $22}' "/proc/$keeper/stat")"
+          for attempt in $(seq 1 125); do
+            if [[ -f "$lease_dir/ready" ]] && kill -0 "$keeper" 2>/dev/null; then
+              printf 'DHOLE_DEPLOY_LEASE_PID=%s\nDHOLE_DEPLOY_LEASE_START=%s\nDHOLE_DEPLOY_LEASE_READY=%s\n' "$keeper" "$keeper_start" "$lease_dir/ready" >> "$GITHUB_ENV"
+              echo "Host deployment lease acquired (exclusive)"
+              exit 0
+            fi
+            kill -0 "$keeper" 2>/dev/null || break
+            sleep 1
+          done
+          echo "::error::Host deployment lease unavailable; no deployment performed"
+          kill "$keeper" 2>/dev/null || true
+          exit 1
       - name: Checkout exact master source revision
         uses: actions/checkout@v4
         with:
@@ -54,6 +92,7 @@ jobs:
           OPERATOR_CONFIRMATION: ${{ inputs.confirmation }}
           EVENT_KIND: ${{ github.event_name }}
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/master ]] || {
             echo 'MASTER_PROD2_RELEASE_REFUSED: protected master branch required' >&2
@@ -79,6 +118,7 @@ jobs:
         env:
           GENERATION_ORCHESTRATOR_GITHUB_TOKEN: ${{ secrets.GENERATION_ORCHESTRATOR_GITHUB_TOKEN }}
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           set +x
           [[ -n "$GENERATION_ORCHESTRATOR_GITHUB_TOKEN" ]] || {
@@ -99,6 +139,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           [[ -n "$GITHUB_TOKEN" ]] || {
             echo 'MASTER_PROD2_RELEASE_REFUSED: package token unavailable' >&2
@@ -131,6 +172,7 @@ jobs:
       - name: Protect prod2 and deploy exact master-built images
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           bash scripts/deploy-active-prod2-release.sh \
             "$GITHUB_SHA" .dhole-system "$MASTER_PROD2_ENV" \
@@ -140,4 +182,5 @@ jobs:
       - name: Record master release result
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           echo "DEPLOY_MASTER_COMPLETED master_sha=$GITHUB_SHA active_worker=prod2"

@@ -1,3 +1,7 @@
+## [1.6.2] - 2026-12-01
+
+- Route staging and production release jobs (including prod2 and standby API-only deployments) to dedicated runner pools; exclusive shared-host lease protects Hermes, backups, migrations and rollback. Remove per-deployment image pruning; retain all release gates.
+
 ## [1.6.1] - 2026-12-01
 
 - Use warm base-image and BuildKit cache for staging pushes, manual upstream refresh, and record 300-second deployment SLO including queue. Retain mandatory backup, queue drain, schema, readiness and rollback gates; do not impose a hard timeout on protected recovery.
