@@ -1,3 +1,7 @@
+## [1.6.3] - 2026-12-01
+
+- Selectively backport dedicated production runner, guarded host lease and SLO telemetry. Retain active generation, protected backups and exact SHA validation; keep generation-specific build on host. Preserve existing master business baseline.
+
 # Changelog
 
 ## [1.2.2] - 2026-11-05
