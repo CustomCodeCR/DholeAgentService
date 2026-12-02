@@ -1,3 +1,7 @@
+## [1.7.0] - 2026-12-02
+
+- Add opt-in Analytics change hints for agent execution, definition and schedule records. No credentials, captured endpoints, logs or results. Owner reconciliation, full write-path coverage, CI and staging pending.
+
 ## [1.6.2] - 2026-12-01
 
 - Route staging and production release jobs (including prod2 and standby API-only deployments) to dedicated runner pools; exclusive shared-host lease protects Hermes, backups, migrations and rollback. Remove per-deployment image pruning; retain all release gates.
