@@ -4,6 +4,7 @@ using CustomCodeFramework.Messaging.Outbox.Processing;
 using CustomCodeFramework.Redis.Streams.Abstractions;
 using CustomCodeFramework.Redis.Streams.Messages;
 using Dhole.Agent.Persistence.DbContexts;
+using Dhole.Agent.Persistence.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dhole.Agent.Workers.Outbox;
@@ -46,7 +47,9 @@ internal sealed class OutboxProcessor(
                 await dbContext.SaveChangesAsync(cancellationToken);
 
                 var payload = JsonSerializer.Deserialize<object>(message.PayloadJson);
-                var stream = message.EventName is "agent.execution.changed.v1"
+                var stream = message.EventName == AnalyticsChange.EventName
+                    ? AnalyticsChange.ResolveStream(configuration)
+                    : message.EventName is "agent.execution.changed.v1"
                     or "agent.definition.changed.v1" or "agent.schedule.changed.v1"
                     ? "dhole.agent.realtime.v1"
                     : configuration[$"Redis:Streams:Destinations:{message.EventName}"] ??
