@@ -1,3 +1,7 @@
+## [2.2.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Segregate 24 extraction profile, route, equipment, capture, field and prompt endpoints; retain CQRS, domain validation and existing realtime behavior. Extend route scope regression.
+
 ## [2.1.1] - 2026-12-12 (partial candidate; not deployable)
 
 - Add regression coverage for exact provider, definition and credential endpoint scope mappings.

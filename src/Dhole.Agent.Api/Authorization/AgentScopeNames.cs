@@ -19,6 +19,31 @@ internal static class AgentScopeNames
     public const string CredentialsSetActive = "dhole.agent.credentials.set-active";
     public const string CredentialsVerifyAction = "dhole.agent.credentials.verify";
 
+    public const string ExtractionProfilesView = "dhole.agent.extraction-profiles.view";
+    public const string ExtractionProfilesViewDetail = "dhole.agent.extraction-profiles.view-detail";
+    public const string ExtractionProfilesCreate = "dhole.agent.extraction-profiles.create";
+    public const string ExtractionProfilesEdit = "dhole.agent.extraction-profiles.edit";
+    public const string ExtractionProfilesSetActive = "dhole.agent.extraction-profiles.set-active";
+    public const string ExtractionProfilesDelete = "dhole.agent.extraction-profiles.delete";
+    public const string ExtractionProfilesPromptPreview = "dhole.agent.extraction-profiles.prompt-preview";
+    public const string RoutesView = "dhole.agent.routes.view";
+    public const string RoutesCreate = "dhole.agent.routes.create";
+    public const string RoutesEdit = "dhole.agent.routes.edit";
+    public const string RoutesDelete = "dhole.agent.routes.delete";
+    public const string EquipmentView = "dhole.agent.equipment.view";
+    public const string EquipmentCreate = "dhole.agent.equipment.create";
+    public const string EquipmentEdit = "dhole.agent.equipment.edit";
+    public const string EquipmentDelete = "dhole.agent.equipment.delete";
+    public const string CaptureRulesView = "dhole.agent.capture-rules.view";
+    public const string CaptureRulesCreate = "dhole.agent.capture-rules.create";
+    public const string CaptureRulesEdit = "dhole.agent.capture-rules.edit";
+    public const string CaptureRulesDelete = "dhole.agent.capture-rules.delete";
+    public const string CaptureRulesTest = "dhole.agent.capture-rules.test";
+    public const string ExtractionFieldsView = "dhole.agent.extraction-fields.view";
+    public const string ExtractionFieldsCreate = "dhole.agent.extraction-fields.create";
+    public const string ExtractionFieldsEdit = "dhole.agent.extraction-fields.edit";
+    public const string ExtractionFieldsDelete = "dhole.agent.extraction-fields.delete";
+
     public const string ProvidersView = "agent.providers.view";
     public const string ProvidersManage = "agent.providers.manage";
     public const string DefinitionsView = "agent.definitions.view";
