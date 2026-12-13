@@ -2,6 +2,23 @@ namespace Dhole.Agent.Api.Authorization;
 
 internal static class AgentScopeNames
 {
+    public const string ProvidersList = "dhole.agent.providers.view";
+    public const string ProvidersDetail = "dhole.agent.providers.view-detail";
+    public const string ProvidersCreate = "dhole.agent.providers.create";
+    public const string ProvidersEdit = "dhole.agent.providers.edit";
+    public const string ProvidersSetActive = "dhole.agent.providers.set-active";
+    public const string DefinitionsList = "dhole.agent.definitions.view";
+    public const string DefinitionsDetail = "dhole.agent.definitions.view-detail";
+    public const string DefinitionsCreate = "dhole.agent.definitions.create";
+    public const string DefinitionsEdit = "dhole.agent.definitions.edit";
+    public const string DefinitionsSetActive = "dhole.agent.definitions.set-active";
+    public const string CredentialsList = "dhole.agent.credentials.view";
+    public const string CredentialsDetail = "dhole.agent.credentials.view-detail";
+    public const string CredentialsCreate = "dhole.agent.credentials.create";
+    public const string CredentialsEdit = "dhole.agent.credentials.edit";
+    public const string CredentialsSetActive = "dhole.agent.credentials.set-active";
+    public const string CredentialsVerifyAction = "dhole.agent.credentials.verify";
+
     public const string ProvidersView = "agent.providers.view";
     public const string ProvidersManage = "agent.providers.manage";
     public const string DefinitionsView = "agent.definitions.view";

@@ -1,3 +1,7 @@
+## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Segregate 16 provider, definition and credential endpoints; retain existing CQRS, credential protection, realtime and non-migrated profile policies. No new endpoints or provider calls.
+
 ## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Batch 45: breaking authorization for Agent internal route inventory; require a dedicated machine capability bound to the registered agents route prefix. Preserve provider, credentials, executions, scheduling, viewer tickets, Hermes, gRPC and realtime contracts. Coordinated Gateway CI and authenticated staging pending; reconcile master-only deployment changes before production promotion.
