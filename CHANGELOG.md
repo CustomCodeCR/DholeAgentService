@@ -1,3 +1,35 @@
+## [2.4.1] - 2026-12-13 (reconciliation candidate)
+
+- Reconcile master 1.6.3 with granular authorization candidate; retain production branch guard, action read permission, host lease and deployment SLO telemetry. Preserve existing candidate scopes. CI and coordinated staging pending.
+
+## [2.4.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 53: assign 22 unique runtime, circuit, recovery and standby endpoint scopes; preserve six secondary legacy prerequisites, signed viewer transport, operator attestations, CQRS and recovery controls.
+
+## [2.3.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 52: Segregate 18 execution, schedule and browser profile endpoints; preserve handlers and existing circuit, viewer and realtime policies. Add exact endpoint regression checks.
+
+## [2.2.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Segregate 24 extraction profile, route, equipment, capture, field and prompt endpoints; retain CQRS, domain validation and existing realtime behavior. Extend route scope regression.
+
+## [2.1.1] - 2026-12-12 (partial candidate; not deployable)
+
+- Add regression coverage for exact provider, definition and credential endpoint scope mappings.
+
+## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Segregate 16 provider, definition and credential endpoints; retain existing CQRS, credential protection, realtime and non-migrated profile policies. No new endpoints or provider calls.
+
+## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 45: breaking authorization for Agent internal route inventory; require a dedicated machine capability bound to the registered agents route prefix. Preserve provider, credentials, executions, scheduling, viewer tickets, Hermes, gRPC and realtime contracts. Coordinated Gateway CI and authenticated staging pending; reconcile master-only deployment changes before production promotion.
+
+## [1.6.3] - 2026-12-01
+
+- Selectively backport dedicated production runner, guarded host lease and SLO telemetry. Retain active generation, protected backups and exact SHA validation; keep generation-specific build on host. Preserve existing master business baseline.
+
 ## [1.6.2] - 2026-12-01
 
 - Route staging and production release jobs (including prod2 and standby API-only deployments) to dedicated runner pools; exclusive shared-host lease protects Hermes, backups, migrations and rollback. Remove per-deployment image pruning; retain all release gates.

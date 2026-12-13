@@ -62,13 +62,13 @@ internal static class StandbyAuthenticationEndpoints
                 accountName = x[5], accountUsername = x[6],
                 accountCustomerId = x[7], accountVerifiedAtUtc = x[8]
             }).ToArray()));
-        }).RequireScope(AgentScopeNames.BrowserProfilesView);
+        }).RequireScope(AgentScopeNames.StandbyAuthenticationView);
 
         // Browser access is issued only through a scoped authenticated
         // request. The iframe and websocket use a short-lived HttpOnly cookie,
         // never a bearer token in a browser URL.
         group.MapPost("/{generation}/viewer/access", StandbyViewerGateway.IssueAsync)
-            .RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+            .RequireScope(AgentScopeNames.StandbyViewerAccess);
 
         group.MapGet("/credentials", async (ServiceDbContext db, CancellationToken ct) =>
         {
@@ -80,7 +80,7 @@ internal static class StandbyAuthenticationEndpoints
                 .Select(x => new { id = x.Credential.Id, name = x.Credential.Name })
                 .ToListAsync(ct);
             return Results.Ok(ApiResponse<object>.Ok(credentials));
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.StandbyCredentialsView);
 
         group.MapPost("/{generation}/prepare", async (
             string generation, PrepareStandbyAuthentication request,
@@ -148,7 +148,7 @@ internal static class StandbyAuthenticationEndpoints
             }
             return Results.Accepted("/api/agents/runtime-generations/authentication/",
                 new { generation, status = "Requested", activeGenerationUnchanged = true });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.StandbyPrepare);
 
         // Actual provider proof is produced by a read-only CDP probe inside
         // this generation's temporary browser (not by the active prod1 Worker).
@@ -178,7 +178,7 @@ internal static class StandbyAuthenticationEndpoints
                 return Results.Conflict(new { code = "standby_identity_dispatch_failed" });
             return Results.Accepted("/api/agents/runtime-generations/authentication/",
                 new { generation, operation = "inspect", activeGenerationUnchanged = true });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.StandbyInspect);
 
         group.MapPost("/{generation}/restart", async (
             string generation, HttpContext http, ServiceDbContext db,
@@ -213,7 +213,7 @@ internal static class StandbyAuthenticationEndpoints
             }
             return Results.Accepted("/api/agents/runtime-generations/authentication/",
                 new { generation, operation = "restart", activeGenerationUnchanged = true });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.StandbyRestart);
 
         group.MapPost("/{generation}/complete", async (
             string generation, CompleteStandbyAuthentication request,
@@ -304,7 +304,7 @@ internal static class StandbyAuthenticationEndpoints
             }
             return Results.Accepted("/api/agents/runtime-generations/authentication/",
                 new { generation, status = "Finishing", activeGenerationUnchanged = true });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.StandbyComplete);
     }
 
     private static bool ValidTarget(string value)
