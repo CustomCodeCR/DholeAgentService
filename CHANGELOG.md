@@ -1,3 +1,7 @@
+## [2.1.1] - 2026-12-12 (partial candidate; not deployable)
+
+- Add regression coverage for exact provider, definition and credential endpoint scope mappings.
+
 ## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Segregate 16 provider, definition and credential endpoints; retain existing CQRS, credential protection, realtime and non-migrated profile policies. No new endpoints or provider calls.
