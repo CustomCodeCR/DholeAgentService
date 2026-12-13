@@ -59,6 +59,24 @@ public sealed class AgentGranularEndpointScopeTests
             ("extractionFields", "Post", "/", "ExtractionFieldsCreate", "dhole.agent.extraction-fields.create"),
             ("extractionFields", "Put", "/{fieldId:guid}", "ExtractionFieldsEdit", "dhole.agent.extraction-fields.edit"),
             ("extractionFields", "Delete", "/{fieldId:guid}", "ExtractionFieldsDelete", "dhole.agent.extraction-fields.delete"),
+            ("profiles", "Get", "/", "BrowserProfilesList", "dhole.agent.browser-profiles.view"),
+            ("profiles", "Get", "/{id:guid}", "BrowserProfilesDetail", "dhole.agent.browser-profiles.view-detail"),
+            ("profiles", "Post", "/", "BrowserProfilesCreate", "dhole.agent.browser-profiles.create"),
+            ("profiles", "Post", "/{id:guid}/authenticate", "BrowserProfilesAuthenticateAction", "dhole.agent.browser-profiles.authenticate"),
+            ("profiles", "Post", "/{id:guid}/repair-session", "BrowserProfilesRepairSession", "dhole.agent.browser-profiles.repair-session"),
+            ("schedules", "Get", "/", "SchedulesList", "dhole.agent.schedules.view"),
+            ("schedules", "Get", "/{id:guid}", "SchedulesDetail", "dhole.agent.schedules.view-detail"),
+            ("schedules", "Post", "/", "SchedulesCreateAction", "dhole.agent.schedules.create"),
+            ("schedules", "Put", "/{id:guid}", "SchedulesEdit", "dhole.agent.schedules.edit"),
+            ("schedules", "Patch", "/{id:guid}/active", "SchedulesSetActive", "dhole.agent.schedules.set-active"),
+            ("schedules", "Post", "/{id:guid}/run", "SchedulesRun", "dhole.agent.schedules.execute"),
+            ("executions", "Get", "/", "ExecutionsList", "dhole.agent.executions.view"),
+            ("executions", "Get", "/{id:guid}", "ExecutionsDetail", "dhole.agent.executions.view-detail"),
+            ("executions", "Get", "/{id:guid}/prompt", "ExecutionsPrompt", "dhole.agent.executions.view-prompt"),
+            ("executions", "Get", "/{id:guid}/result", "ExecutionsResult", "dhole.agent.executions.view-result"),
+            ("executions", "Post", "/", "ExecutionsCreateAction", "dhole.agent.executions.create"),
+            ("executions", "Post", "/{id:guid}/cancel", "ExecutionsCancelAction", "dhole.agent.executions.cancel"),
+            ("executions", "Post", "/cancel-queued", "ExecutionsCancelQueued", "dhole.agent.executions.cancel-queued"),
         };
         Assert.AreEqual(expected.Length, expected.Select(x => x.Scope).Distinct(StringComparer.Ordinal).Count());
         foreach (var item in expected)
@@ -68,7 +86,13 @@ public sealed class AgentGranularEndpointScopeTests
             Assert.AreEqual(item.Scope, constant!.GetRawConstantValue() as string);
             var prefix = item.Group + ".Map" + item.Method + "(\"" + item.Route + "\",";
             var line = source.Single(x => x.TrimStart().StartsWith(prefix, StringComparison.Ordinal));
-            StringAssert.Contains(line, ".RequireScope(AgentScopeNames." + item.Constant + ")");
+            var mapping = line;
+            if (item.Group == "profiles" && item.Method == "Get" && item.Route == "/")
+            {
+                var start = Array.IndexOf(source, line);
+                mapping = string.Join("\n", source.Skip(start).TakeWhile((x, i) => i == 0 || !x.TrimStart().StartsWith("profiles.Map", StringComparison.Ordinal)));
+            }
+            StringAssert.Contains(mapping, ".RequireScope(AgentScopeNames." + item.Constant + ")");
         }
     }
 }

@@ -44,6 +44,25 @@ internal static class AgentScopeNames
     public const string ExtractionFieldsEdit = "dhole.agent.extraction-fields.edit";
     public const string ExtractionFieldsDelete = "dhole.agent.extraction-fields.delete";
 
+    public const string BrowserProfilesList = "dhole.agent.browser-profiles.view";
+    public const string BrowserProfilesDetail = "dhole.agent.browser-profiles.view-detail";
+    public const string BrowserProfilesCreate = "dhole.agent.browser-profiles.create";
+    public const string BrowserProfilesAuthenticateAction = "dhole.agent.browser-profiles.authenticate";
+    public const string BrowserProfilesRepairSession = "dhole.agent.browser-profiles.repair-session";
+    public const string SchedulesList = "dhole.agent.schedules.view";
+    public const string SchedulesDetail = "dhole.agent.schedules.view-detail";
+    public const string SchedulesCreateAction = "dhole.agent.schedules.create";
+    public const string SchedulesEdit = "dhole.agent.schedules.edit";
+    public const string SchedulesSetActive = "dhole.agent.schedules.set-active";
+    public const string SchedulesRun = "dhole.agent.schedules.execute";
+    public const string ExecutionsList = "dhole.agent.executions.view";
+    public const string ExecutionsDetail = "dhole.agent.executions.view-detail";
+    public const string ExecutionsPrompt = "dhole.agent.executions.view-prompt";
+    public const string ExecutionsResult = "dhole.agent.executions.view-result";
+    public const string ExecutionsCreateAction = "dhole.agent.executions.create";
+    public const string ExecutionsCancelAction = "dhole.agent.executions.cancel";
+    public const string ExecutionsCancelQueued = "dhole.agent.executions.cancel-queued";
+
     public const string ProvidersView = "agent.providers.view";
     public const string ProvidersManage = "agent.providers.manage";
     public const string DefinitionsView = "agent.definitions.view";
