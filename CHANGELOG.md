@@ -1,3 +1,7 @@
+## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 45: breaking authorization for Agent internal route inventory; require a dedicated machine capability bound to the registered agents route prefix. Preserve provider, credentials, executions, scheduling, viewer tickets, Hermes, gRPC and realtime contracts. Coordinated Gateway CI and authenticated staging pending; reconcile master-only deployment changes before production promotion.
+
 ## [1.6.2] - 2026-12-01
 
 - Route staging and production release jobs (including prod2 and standby API-only deployments) to dedicated runner pools; exclusive shared-host lease protects Hermes, backups, migrations and rollback. Remove per-deployment image pruning; retain all release gates.
