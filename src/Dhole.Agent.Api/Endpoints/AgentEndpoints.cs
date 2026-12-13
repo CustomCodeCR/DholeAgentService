@@ -113,13 +113,13 @@ public static class AgentEndpoints
             if (provider is null || !provider.Code.Equals("MAERSK", StringComparison.OrdinalIgnoreCase))
                 return Results.NotFound();
             return Results.Ok(await breaker.GetAsync(providerId, ct));
-        }).RequireScope(AgentScopeNames.BrowserProfilesView);
+        }).RequireScope(AgentScopeNames.CircuitView);
 
         // Unlike rate-search executions, a single explicitly requested
         // authentication-only execution is allowed while the provider circuit
         // remains Open. Never changes the circuit or the existing Chromium files.
         circuit.MapPost("/{providerId:guid}/viewer/access", StandbyViewerGateway.IssueActiveAsync)
-            .RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+            .RequireScope(AgentScopeNames.CircuitViewerAccess);
 
         circuit.MapPost("/{providerId:guid}/verify-session", async (
             Guid providerId, VerifyOriginalMaerskSessionRequest request,
@@ -224,7 +224,7 @@ public static class AgentEndpoints
                 new { executionId = execution.Id, status = "Queued", circuit = state.State,
                       verificationOnly = true, browserProfileStatus = "AwaitingManualVerification",
                        activeGeneration = generation, noVncPort = 6080 });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.CircuitVerifySession);
 
         circuit.MapPost("/{providerId:guid}/reset", async (Guid providerId,
             ResetMaerskCircuitRequest request, HttpContext context,
@@ -290,7 +290,7 @@ public static class AgentEndpoints
             return reset
                 ? Results.Ok(new { reset = true, providerId })
                 : Results.Conflict(new { error = "Circuit is not open, is disabled, or the provider still has an active execution." });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.CircuitReset);
 
         var schedules=root.MapGroup("/schedules");
         schedules.MapGet("/",async(IQueryDispatcher d,CancellationToken ct)=>Results.Ok(ApiResponse<IReadOnlyCollection<AgentScheduleDto>>.Ok(await d.DispatchAsync(new GetAgentSchedulesQuery(),ct)))).RequireScope(AgentScopeNames.SchedulesList);

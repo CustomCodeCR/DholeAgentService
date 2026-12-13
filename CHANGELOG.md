@@ -1,3 +1,7 @@
+## [2.4.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 53: assign 22 unique runtime, circuit, recovery and standby endpoint scopes; preserve six secondary legacy prerequisites, signed viewer transport, operator attestations, CQRS and recovery controls.
+
 ## [2.3.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Batch 52: Segregate 18 execution, schedule and browser profile endpoints; preserve handlers and existing circuit, viewer and realtime policies. Add exact endpoint regression checks.

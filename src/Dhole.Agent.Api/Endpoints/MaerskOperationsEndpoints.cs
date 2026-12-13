@@ -93,7 +93,7 @@ internal static class MaerskOperationsEndpoints
                 await monitoring.GetSnapshotAsync(provider.Id, ct));
             return Results.Ok(ApiResponse<MaerskOperationsDto>.Ok(result));
         })
-        .RequireScope(AgentScopeNames.ExecutionsView)
+        .RequireScope(AgentScopeNames.MaerskOperationsView)
         .RequireScope(AgentScopeNames.BrowserProfilesView);
 
         // Acknowledgement records that a human has seen the alert.
@@ -122,6 +122,6 @@ internal static class MaerskOperationsEndpoints
                     error = "Alert not active, previously acknowledged or monitoring is disabled."
                 });
         })
-        .RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        .RequireScope(AgentScopeNames.MaerskAlertsAcknowledge);
     }
 }

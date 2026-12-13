@@ -63,6 +63,29 @@ internal static class AgentScopeNames
     public const string ExecutionsCancelAction = "dhole.agent.executions.cancel";
     public const string ExecutionsCancelQueued = "dhole.agent.executions.cancel-queued";
 
+    public const string CircuitView = "dhole.agent.maersk-circuit.view";
+    public const string CircuitViewerAccess = "dhole.agent.maersk-circuit.viewer-access";
+    public const string CircuitVerifySession = "dhole.agent.maersk-circuit.verify-session";
+    public const string CircuitReset = "dhole.agent.maersk-circuit.reset";
+    public const string MaerskOperationsView = "dhole.agent.maersk-operations.view";
+    public const string MaerskAlertsAcknowledge = "dhole.agent.maersk-alerts.acknowledge";
+    public const string MaerskProfileHealth = "dhole.agent.maersk-profiles.view-health";
+    public const string MaerskWaitingExecutions = "dhole.agent.maersk-executions.view-waiting";
+    public const string MaerskResumeExecution = "dhole.agent.maersk-executions.resume";
+    public const string RuntimeGenerationsView = "dhole.agent.runtime-generations.view";
+    public const string RuntimeGenerationsRegister = "dhole.agent.runtime-generations.register";
+    public const string RuntimeGenerationsRequest = "dhole.agent.runtime-generations.request-change";
+    public const string RuntimeGenerationsEditRule = "dhole.agent.runtime-generations.edit-rule";
+    public const string RuntimeActionsView = "dhole.agent.runtime-actions.view";
+    public const string RuntimeActionsExecute = "dhole.agent.runtime-actions.execute";
+    public const string StandbyAuthenticationView = "dhole.agent.standby-authentication.view";
+    public const string StandbyViewerAccess = "dhole.agent.standby-authentication.viewer-access";
+    public const string StandbyCredentialsView = "dhole.agent.standby-authentication.view-credentials";
+    public const string StandbyPrepare = "dhole.agent.standby-authentication.prepare";
+    public const string StandbyInspect = "dhole.agent.standby-authentication.inspect";
+    public const string StandbyRestart = "dhole.agent.standby-authentication.restart";
+    public const string StandbyComplete = "dhole.agent.standby-authentication.complete";
+
     public const string ProvidersView = "agent.providers.view";
     public const string ProvidersManage = "agent.providers.manage";
     public const string DefinitionsView = "agent.definitions.view";
