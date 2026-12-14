@@ -32,6 +32,17 @@ public sealed class AgentScheduleDispatcherWorker(
 
     public async Task ExecuteAsync(IWorkerExecutionContext context,CancellationToken cancellationToken)
     {
+        try
+        {
+            await ExecuteCoreAsync(context, cancellationToken);
+            Dhole.WorkerHealth.WorkerReadiness.Record("schedule-dispatch", true);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch { Dhole.WorkerHealth.WorkerReadiness.Record("schedule-dispatch", false); throw; }
+    }
+
+    private async Task ExecuteCoreAsync(IWorkerExecutionContext context,CancellationToken cancellationToken)
+    {
         var now=DateTime.UtcNow;
         var all=await schedules.GetAllAsync(cancellationToken);
 

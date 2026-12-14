@@ -38,6 +38,14 @@ builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAgentWorker(builder.Configuration);
 
+Dhole.WorkerHealth.WorkerReadiness.Install(builder.Services, "agent-workers");
+Dhole.WorkerHealth.OutboxReadiness.Install(builder.Services, builder.Configuration);
+Dhole.WorkerHealth.StreamReadiness.Install(builder.Services, builder.Configuration);
+Dhole.WorkerHealth.WorkerReadiness.Require("queue-dispatch",
+    builder.Configuration.GetValue("AgentQueue:ConcurrentDispatcherEnabled", false) ? 180 : 3600);
+if (builder.Configuration.GetValue("Workers:Enabled", true))
+    Dhole.WorkerHealth.WorkerReadiness.Require("schedule-dispatch",
+        Math.Clamp(Math.Clamp(builder.Configuration.GetValue("Workers:Schedule:IntervalSeconds", 30), 1, 600) * 6, 120, 3600));
 var host = builder.Build();
 Console.WriteLine($"AGENT_WORKER_HOST_STARTING utc={DateTime.UtcNow:O}");
 await host.RunAsync();
