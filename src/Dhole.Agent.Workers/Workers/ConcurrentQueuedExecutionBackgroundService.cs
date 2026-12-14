@@ -42,7 +42,7 @@ public sealed class ConcurrentQueuedExecutionBackgroundService(
 
                 try { await DispatchBatchAsync(stoppingToken); }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-                catch (Exception ex) { logger.LogError(ex, "AGENT_QUEUE_DISPATCH_ERROR"); }
+                catch (Exception ex) { Dhole.WorkerHealth.WorkerReadiness.Record("queue-dispatch", false); logger.LogError(ex, "AGENT_QUEUE_DISPATCH_ERROR"); }
 
                 await Task.Delay(TimeSpan.FromSeconds(_options.PollIntervalSeconds), stoppingToken);
             }
@@ -87,6 +87,7 @@ public sealed class ConcurrentQueuedExecutionBackgroundService(
         var candidates = await repository.GetDispatchCandidatesAsync(
             DateTime.UtcNow, 100, cancellationToken);
 
+        Dhole.WorkerHealth.WorkerReadiness.Record("queue-dispatch", true);
         foreach (var execution in candidates)
         {
             if (_active.Count >= _options.MaxConcurrentExecutions)
@@ -226,6 +227,7 @@ public sealed class ConcurrentQueuedExecutionBackgroundService(
                 using var scope = scopes.CreateScope();
                 var renewed = await scope.ServiceProvider.GetRequiredService<IAgentQueueLeaseStore>()
                     .RenewAsync(scopeKey, executionId, ownerId, lease, linked.Token);
+                Dhole.WorkerHealth.WorkerReadiness.Record("queue-dispatch", renewed);
                 if (!renewed)
                 {
                     logger.LogError("AGENT_QUEUE_LEASE_LOST execution={ExecutionId}", executionId);
@@ -236,6 +238,7 @@ public sealed class ConcurrentQueuedExecutionBackgroundService(
             catch (OperationCanceledException) when (linked.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
+                Dhole.WorkerHealth.WorkerReadiness.Record("queue-dispatch", false);
                 logger.LogError(ex, "AGENT_QUEUE_HEARTBEAT_FAILED execution={ExecutionId}", executionId);
                 await linked.CancelAsync();
                 break;

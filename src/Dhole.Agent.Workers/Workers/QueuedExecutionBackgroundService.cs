@@ -51,6 +51,7 @@ public sealed class QueuedExecutionBackgroundService(
                 100,
                 cancellationToken);
 
+            Dhole.WorkerHealth.WorkerReadiness.Record("queue-dispatch", true);
             var now = DateTime.UtcNow;
             if (now >= _nextHeartbeatAtUtc)
             {
@@ -86,6 +87,7 @@ public sealed class QueuedExecutionBackgroundService(
                 }
 
                 await orchestrator.ExecuteAsync(execution.Id, cancellationToken);
+                Dhole.WorkerHealth.WorkerReadiness.Record("queue-dispatch", true);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -93,6 +95,7 @@ public sealed class QueuedExecutionBackgroundService(
         }
         catch (Exception ex)
         {
+            Dhole.WorkerHealth.WorkerReadiness.Record("queue-dispatch", false);
             logger.LogError(ex, "AGENT_QUEUE_PUMP_ERROR");
         }
     }

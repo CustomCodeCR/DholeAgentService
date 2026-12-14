@@ -1,3 +1,7 @@
+## [2.4.4] - 2026-12-14
+
+- Add local functional worker readiness from actual queue scans, concurrent lease renewals, schedule cycles, Outbox and Redis Streams. No change to generation handoff, Maersk circuit, lease ownership, or execution policy. Protected deployment and CI/staging pending.
+
 ## [2.4.3] - 2026-12-13
 
 - Guard the explicitly requested staging rollout with an exact release-image check and synthetic 1, 48 and 96 KiB header probes before worker activation. Keep the 128 KiB limit, protected backups, host lease and rollback; no production generation change. CI and staging pending.
