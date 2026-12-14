@@ -382,6 +382,25 @@ jobs:
             sleep 2
           done
 
+      - name: Verify deployed Agent image and bounded authorization headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost"; exit 1; }
+          [[ "$COMPOSE_PROJECT" == dhole-staging && "$DHOLE_NETWORK" == dhole-staging ]]
+          CONTAINER_ID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q dhole-agent-api)"
+          test -n "$CONTAINER_ID"
+          expected="$(docker image inspect --format '{{.Id}}' "dhole/agent-api:staging-${GITHUB_SHA::12}")"
+          actual="$(docker inspect --format '{{.Image}}' "$CONTAINER_ID")"
+          [[ "$actual" == "$expected" ]] || { echo "::error::Agent staging image does not match the release SHA"; exit 1; }
+          for size in 1024 49152 98304; do
+            printf -v probe '%*s' "$size" ''
+            probe=${probe// /x}
+            code="$(docker run --rm --network "$DHOLE_NETWORK" curlimages/curl:8.12.1 --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' --header "Authorization: Bearer $probe" http://dhole-agent-api:8080/health)"
+            echo "Agent staging synthetic header $size bytes: $code"
+            case "$code" in 200|401|403) ;; *) echo "::error::Agent staging header budget failed"; exit 1 ;; esac
+          done
+
       - name: Phase 8 verify migrated schema before workers
         shell: bash
         run: |
