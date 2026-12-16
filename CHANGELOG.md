@@ -1,3 +1,7 @@
+## [2.4.5] - 2026-12-15
+
+- Align component and native build metadata with coordinated Dhole 7.9.5 recovery; preserve existing application behavior and require CI/staging before production promotion.
+
 ## [2.4.4] - 2026-12-14
 
 - Add local functional worker readiness from actual queue scans, concurrent lease renewals, schedule cycles, Outbox and Redis Streams. No change to generation handoff, Maersk circuit, lease ownership, or execution policy. Protected deployment and CI/staging pending.
