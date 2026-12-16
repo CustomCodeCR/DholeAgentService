@@ -1,5 +1,4 @@
 name: Diagnose generation dispatch (read-only)
-# Inspect request queue, actual prod1 dispatcher and independent standby readiness (read-only).
 on:
   push:
     branches: [master, develop]

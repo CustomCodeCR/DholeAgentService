@@ -155,7 +155,7 @@ internal static class ProductionGenerationEndpoints
             };
             return Results.Ok(ApiResponse<object>.Ok(result));
         })
-        .RequireScope(AgentScopeNames.ExecutionsView)
+        .RequireScope(AgentScopeNames.RuntimeGenerationsView)
         .RequireScope(AgentScopeNames.BrowserProfilesView);
 
         group.MapPost("/register", async (
@@ -193,7 +193,7 @@ internal static class ProductionGenerationEndpoints
             // Registration is metadata only: Docker, Chromium and Workers remain untouched.
             return Results.Accepted("/api/agents/runtime-generations/",
                 new { name = request.Name, registered = true, provisioning = "Requested", provisioned = false });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.RuntimeGenerationsRegister);
 
         group.MapPost("/requests", async (
             RequestGeneration request, HttpContext context, ServiceDbContext db, CancellationToken ct) =>
@@ -251,7 +251,7 @@ internal static class ProductionGenerationEndpoints
             }
             return Results.Accepted($"/api/agents/runtime-generations/requests/{eventId}",
                 new { id = eventId, status = "Pending", executed = false });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.RuntimeGenerationsRequest);
 
         group.MapPut("/rules/{code}", async (
             string code, UpdateRule rule, HttpContext context, ServiceDbContext db, CancellationToken ct) =>
@@ -270,7 +270,7 @@ internal static class ProductionGenerationEndpoints
                 """, ct, ("enabled", rule.Enabled), ("threshold", rule.Threshold),
                 ("minutes", rule.ScheduleMinutes), ("code", code));
             return Results.Ok(new { saved = true, code });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.RuntimeGenerationsEditRule);
     }
 
     private static bool ValidGenerationName(string? value)

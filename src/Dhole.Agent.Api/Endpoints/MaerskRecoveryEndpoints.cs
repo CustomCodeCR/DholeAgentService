@@ -86,7 +86,7 @@ internal static class MaerskRecoveryEndpoints
                 queuedCount, runningCount, waitingCount, nextAction);
             return Results.Ok(ApiResponse<MaerskProfileHealthDto>.Ok(dto));
         })
-        .RequireScope(AgentScopeNames.BrowserProfilesView)
+        .RequireScope(AgentScopeNames.MaerskProfileHealth)
         .RequireScope(AgentScopeNames.ExecutionsView);
 
         root.MapGet("/maersk/executions/waiting", async (
@@ -106,7 +106,7 @@ internal static class MaerskRecoveryEndpoints
                 .ToArrayAsync(ct);
             return Results.Ok(ApiResponse<MaerskOperationExecutionDto[]>.Ok(waiting));
         })
-        .RequireScope(AgentScopeNames.ExecutionsView)
+        .RequireScope(AgentScopeNames.MaerskWaitingExecutions)
         .RequireScope(AgentScopeNames.BrowserProfilesView);
 
         root.MapPost("/maersk/executions/{executionId:guid}/resume", async (
@@ -135,7 +135,7 @@ internal static class MaerskRecoveryEndpoints
                 _ => Results.Conflict(new { error = outcome.ToString() })
             };
         })
-        .RequireScope(AgentScopeNames.BrowserProfilesAuthenticate)
+        .RequireScope(AgentScopeNames.MaerskResumeExecution)
         .RequireScope(AgentScopeNames.ExecutionsCreate);
     }
 

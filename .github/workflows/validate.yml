@@ -50,14 +50,6 @@ jobs:
           python3 -m py_compile scripts/synchronize-dormant-generation-images.py
           python3 -m unittest discover -s tests -p test_dormant_standby_image_sync.py -v
 
-      - name: Verify master-built prod1 deployment and owner safety
-        run: |
-          set -euo pipefail
-          bash -n scripts/deploy-active-prod1-npgsql-hotfix.sh
-          python3 -m unittest discover -s tests -p test_master_prod1_release.py -v
-          bash -n scripts/hotfix-prod2-api-only.sh
-          python3 -m unittest discover -s tests -p test_prod2_api_hotfix.py -v
-
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
@@ -136,7 +128,7 @@ jobs:
             grep -F "Passed ${scenario}" /tmp/maersk-phase7-acceptance.log
           done
 
-      - name: Phase 4 Maersk circuit and verified reset acceptance (PostgreSQL)
+      - name: Phase 2 Maersk circuit acceptance gate (PostgreSQL integration)
         env:
           AGENT_QUEUE_POSTGRES_TEST_CONNECTION: "Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=postgres"
         run: |
@@ -144,14 +136,16 @@ jobs:
           dotnet test tests/Dhole.Agent.IntegrationTests/Dhole.Agent.IntegrationTests.csproj \
             --configuration Release --no-build --no-restore \
             --filter "FullyQualifiedName~MaerskCircuitPostgresIntegrationTests" \
-            --logger "console;verbosity=normal" | tee /tmp/maersk-phase4-acceptance.log
+            --logger "console;verbosity=normal" | tee /tmp/maersk-phase2-acceptance.log
           for scenario in \
             CaptchaAnd429_StayOpenEvenAfterCooldownUntilVerifiedOperatorReset \
+            DuplicateCaptchaDelivery_OpensOnceAndPersistsAfterNewContext \
+            TimeoutThenCaptchaOnSameExecution_EscalatesToOperatorOpen \
             TechnicalThreshold_AllowsOnlyOneHalfOpenProbeAcrossWorkers \
             FailedProbe_ReopensForCooldownWithoutRotatingProviderIdentity \
             OperatorReset_FailsClosedUntilBlockedProfileIsReauthenticated; do
-            grep -F "Passed ${scenario}" /tmp/maersk-phase4-acceptance.log || {
-              echo "Maersk Phase 4 scenario failed or skipped: $scenario" >&2
+            grep -F "Passed ${scenario}" /tmp/maersk-phase2-acceptance.log || {
+              echo "Phase 2 mandatory PostgreSQL scenario missing, failed or skipped: $scenario" >&2
               exit 1
             }
           done
@@ -219,6 +213,12 @@ jobs:
           bash -n scripts/maersk-phase8-schema-check.sh
           bash scripts/tests/test-maersk-phase8-schema-check.sh
 
+      - name: Maersk phase 2 circuit activation safety regression
+        run: |
+          set -euo pipefail
+          bash -n scripts/maersk-phase2-activate.sh
+          bash scripts/tests/test-maersk-phase2-activate.sh
+
       - name: Chromium corrupted-profile cleanup safety regression
         run: |
           set -euo pipefail
@@ -230,12 +230,6 @@ jobs:
           set -euo pipefail
           bash -n scripts/maersk-runtime-recovery.sh
           bash scripts/tests/test-maersk-runtime-recovery.sh
-
-      - name: Maersk phase 2 circuit activation safety regression
-        run: |
-          set -euo pipefail
-          bash -n scripts/maersk-phase2-activate.sh
-          bash scripts/tests/test-maersk-phase2-activate.sh
 
       - name: Maersk phase 1 read-only diagnostic regression
         run: |

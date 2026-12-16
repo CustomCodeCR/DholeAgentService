@@ -116,11 +116,11 @@ jobs:
             fi
             rm -rf .dhole-system
             if (( attempt == 5 )); then
-              echo '::error::DholeSystem unavailable after 5 attempts; inspect runner DNS and HTTPS.'
+              echo '::error::DholeSystem checkout unavailable after 5 attempts; verify runner DNS and HTTPS.'
               getent ahostsv4 github.com || true
               exit 1
             fi
-            echo "::warning::Retry infrastructure clone attempt $attempt/5"
+            echo "::warning::Transient clone failure, retry $attempt/5"
             sleep $((attempt * 5))
           done
           mkdir -p "$RUNNER_TEMP/master-prod2-release"

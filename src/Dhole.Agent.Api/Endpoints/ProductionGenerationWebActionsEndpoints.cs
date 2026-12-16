@@ -62,7 +62,7 @@ internal static class ProductionGenerationWebActionsEndpoints
                 diagnosticCode = r[4], createdAtUtc = r[5], completedAtUtc = r[6]
             }).ToArray()));
         })
-        .RequireScope(AgentScopeNames.ExecutionsView)
+        .RequireScope(AgentScopeNames.RuntimeActionsView)
         .RequireScope(AgentScopeNames.BrowserProfilesView);
 
         actions.MapPost("/", async (
@@ -205,7 +205,7 @@ internal static class ProductionGenerationWebActionsEndpoints
             return Results.Accepted("/api/agents/runtime-generations/actions/",
                 new { id, generation = request.Generation, operation = request.Operation,
                     status = "Dispatched", executed = false });
-        }).RequireScope(AgentScopeNames.BrowserProfilesAuthenticate);
+        }).RequireScope(AgentScopeNames.RuntimeActionsExecute);
     }
 
     private static bool ValidGeneration(string? name)

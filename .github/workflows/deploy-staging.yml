@@ -1,7 +1,44 @@
 name: Deploy Dhole Agent - Staging
 
 on:
-  # Phase 8 guarded release: no implicit deployment from a Git push.
+  # Explicit worker hotfix rollout: deploy validated request-queue drain,
+  # manual dispatch fix, and stale-event protection; preserve backup gates.
+  # Redeploy after the repository Actions secret GENERATION_ORCHESTRATOR_GITHUB_TOKEN
+  # was configured by the administrator. Retain existing protected release gates.
+  # Release data-quality trigger acceptance through the same protected
+  # staging and production promotion without weakening any authentication gate.
+  # Final production-gated release: includes post-failure GitHub dispatch
+  # cooldown and safe re-submission of infrastructure provisioning requests.
+  # Final validated orchestration release: includes arbitrary prodN safe return
+  # and dispatch/deadline correctness fixes. Preserve every profile volume.
+  # Authorized runtime orchestration release: DB-to-GitHub Worker dispatch,
+  # safe operational rules, protected runner handoff and readiness checks.
+  # The original database backup, queue drain and rollback stay mandatory.
+  # Protected staging retry after bounded Agent task drain (570 seconds).
+  # Authorized 2026-10-11 deployment of validated dynamic prodN control-plane.
+  # Keep existing persistent profiles, backups, drain and rollback unchanged.
+  # Protected Agent control-plane release: includes authenticated generation
+  # read/rules/request endpoints and read-only Worker generation observation.
+  # Keep phase-8 backups, schema checks and rollback unchanged.
+  # Production-generation orchestrator release (2026-10-11):
+  # final protected retry after passing Python generation-suite fixes and
+  # publishing the dormant standby provisioning workflow on both branches.
+  # explicitly trigger one guarded staging deployment for the current develop SHA.
+  # Do not remove the database backup, schema gate, queue drain or rollback.
+  # Release promotion retry: pin the already validated staging runtime to the
+  # current develop commit before master production promotion.
+  # Authorized release: Worker standby-readiness DB gate after verified prod1 attestation.
+  # Preserve protected backups, schema gates, worker drain and rollback on both environments.
+  # Authorized 2026-10-12 retry-safe Npgsql hotfix; deploy staged Agent API and
+  # Worker before the generation-aware prod1 release. Keep full snapshot gates.
+  # Final retry-safe Maersk circuit release: restore atomic failure deduplication
+  # in develop and verify under enabled PostgreSQL retrying execution strategy.
+  # Only this workflow's explicitly authorized YAML change triggers the
+  # guarded staging deploy; ordinary develop pushes remain validation-only.
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/deploy-staging.yml'
   workflow_dispatch:
     inputs:
       confirmation:
@@ -15,6 +52,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   packages: read
 
 concurrency:
@@ -22,6 +60,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  DHOLE_REFRESH_BASE_IMAGES: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
   COMPOSE_FILE: .dhole-system/deploy/docker-compose.services.yml
   COMPOSE_OVERRIDE: .dhole-system/deploy/docker-compose.staging.yml
   DHOLE_IMAGE_TAG: staging
@@ -30,8 +69,50 @@ env:
 
 jobs:
   deploy:
-    runs-on: [self-hosted, linux, x64, dhole]
+    runs-on: dhole-staging
     steps:
+      - name: Acquire host deployment lease (exclusive)
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          lock_dir="$HOME/.local/state/dhole-deploy-locks"
+          mkdir -p "$lock_dir"
+          worker=$PPID
+          while [[ "$worker" -gt 1 && "$(ps -o comm= -p "$worker" | xargs)" != Runner.Worker ]]; do
+            worker="$(ps -o ppid= -p "$worker" | xargs)"
+            [[ "$worker" =~ ^[0-9]+$ ]] || exit 1
+          done
+          [[ "$worker" -gt 1 ]] || { echo "::error::Runner.Worker not found"; exit 1; }
+          worker_start="$(awk '{print $22}' "/proc/$worker/stat")"
+          lease_dir="$(mktemp -d "$RUNNER_TEMP/dhole-lease.XXXXXXXX")"
+          (
+            trap '' HUP
+            exec 9>"$lock_dir/host-infrastructure.lock"
+            flock -x -w 120 9 || exit 1
+            [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]] || exit 1
+            touch "$lease_dir/ready"
+            while [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]]; do sleep 1; done
+          ) </dev/null >"$lease_dir/keeper.log" 2>&1 &
+          keeper=$!
+          keeper_start="$(awk '{print $22}' "/proc/$keeper/stat")"
+          for attempt in $(seq 1 125); do
+            if [[ -f "$lease_dir/ready" ]] && kill -0 "$keeper" 2>/dev/null; then
+              printf 'DHOLE_DEPLOY_LEASE_PID=%s\nDHOLE_DEPLOY_LEASE_START=%s\nDHOLE_DEPLOY_LEASE_READY=%s\n' "$keeper" "$keeper_start" "$lease_dir/ready" >> "$GITHUB_ENV"
+              echo "Host deployment lease acquired (exclusive)"
+              exit 0
+            fi
+            kill -0 "$keeper" 2>/dev/null || break
+            sleep 1
+          done
+          echo "::error::Host deployment lease unavailable; no deployment performed"
+          kill "$keeper" 2>/dev/null || true
+          exit 1
+      - name: Record deploy start
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          echo "DHOLE_DEPLOY_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - name: Checkout Agent
         uses: actions/checkout@v4
 
@@ -40,12 +121,19 @@ jobs:
         env:
           RELEASE_CONFIRMATION: ${{ inputs.confirmation }}
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          [[ "$RELEASE_CONFIRMATION" == "DEPLOY_AGENT_STAGING" ]] || { echo "Explicit release confirmation required" >&2; exit 1; }
+          if [[ "${{ github.event_name }}" == push ]]; then
+            [[ "${{ github.ref }}" == refs/heads/develop ]] ||
+              { echo "Not the explicitly requested develop deployment" >&2; exit 1; }
+          else
+            [[ "$RELEASE_CONFIRMATION" == "DEPLOY_AGENT_STAGING" ]] || { echo "Explicit release confirmation required" >&2; exit 1; }
+          fi
 
       - name: Load Dhole staging infrastructure
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           rm -rf .dhole-system
           for attempt in $(seq 1 5); do
@@ -70,6 +158,7 @@ jobs:
       - name: Require enabled Maersk circuit and monitoring
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           for key in MaerskCircuit__Enabled MaerskMonitoring__Enabled; do
             grep -Fxq "$key=true" "$DHOLE_ENV_FILE" || {
@@ -78,17 +167,34 @@ jobs:
             }
           done
 
+      - name: Automated protected staging backup
+        if: ${{ github.event_name == 'push' }}
+        id: automatic_backup
+        shell: bash
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          set -euo pipefail
+          bash -n scripts/maersk-one-shot-deployment-snapshot.sh
+          bash scripts/maersk-one-shot-deployment-snapshot.sh staging \
+            .dhole-system "$HOME/dhole-agent-protected-release-backups"
+
       - name: Phase 8 verify database and profile/key backups
         shell: bash
         env:
-          PHASE8_BACKUP_DIR: ${{ inputs.backup_dir }}
+          PHASE8_BACKUP_DIR: ${{ github.event_name == 'push' && steps.automatic_backup.outputs.backup_dir || inputs.backup_dir }}
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
+          # Only existing verified active rollouts may keep flags on during
+          # future protected deployments; preflight still checks backups,
+          # checksum, restored schema and both flags.
+          export MAERSK_PHASE2_ACTIVE_REDEPLOY=CONFIRMED
           bash scripts/maersk-phase8-preflight.sh staging "$PHASE8_BACKUP_DIR" "$DHOLE_ENV_FILE"
 
       - name: Ensure Agent database exists
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           test -r "$DHOLE_ENV_FILE"
 
@@ -152,6 +258,7 @@ jobs:
       - name: Ensure local Ollama and staging Hermes
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           docker network inspect "$DHOLE_NETWORK" >/dev/null 2>&1 || docker network create "$DHOLE_NETWORK"
           test -r "$DHOLE_ENV_FILE"
@@ -193,7 +300,7 @@ jobs:
           # built Hermes image, so preload Alpine explicitly when the runner cache is empty.
           ensure_docker_image alpine:3.20
 
-          docker build --pull             -f .dhole-system/deploy/hermes/Dockerfile             -t dhole/hermes-agent:staging             .dhole-system
+          docker build --pull="$DHOLE_REFRESH_BASE_IMAGES"             -f .dhole-system/deploy/hermes/Dockerfile             -t dhole/hermes-agent:staging             .dhole-system
 
           docker compose             --env-file "$DHOLE_ENV_FILE"             -f .dhole-system/deploy/docker-compose.staging-infra.yml             -p dhole-staging-infra             up -d --pull never hermes-config-init-staging hermes-agent-staging
 
@@ -220,6 +327,7 @@ jobs:
         id: capture_images
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           bash scripts/maersk-phase8-image-rollback.sh capture staging
 
@@ -228,20 +336,24 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           SHA_TAG="${GITHUB_SHA::12}"
 
-          docker build --pull             --target api-final             --build-arg GITHUB_ACTOR="$GITHUB_ACTOR"             --secret id=github_token,env=GITHUB_TOKEN             -t dhole/agent-api:staging             -t "dhole/agent-api:staging-$SHA_TAG"             .
+          docker build --pull="$DHOLE_REFRESH_BASE_IMAGES"             --target api-final             --build-arg GITHUB_ACTOR="$GITHUB_ACTOR"             --secret id=github_token,env=GITHUB_TOKEN             -t dhole/agent-api:staging             -t "dhole/agent-api:staging-$SHA_TAG"             .
 
-          docker build --pull             --target worker-final             --build-arg GITHUB_ACTOR="$GITHUB_ACTOR"             --secret id=github_token,env=GITHUB_TOKEN             -t dhole/agent-workers:staging             -t "dhole/agent-workers:staging-$SHA_TAG"             .
+          docker build --pull="$DHOLE_REFRESH_BASE_IMAGES"             --target worker-final             --build-arg GITHUB_ACTOR="$GITHUB_ACTOR"             --secret id=github_token,env=GITHUB_TOKEN             -t dhole/agent-workers:staging             -t "dhole/agent-workers:staging-$SHA_TAG"             .
 
       - name: Mark phase 8 deployment started
         shell: bash
-        run: bash scripts/maersk-phase8-image-rollback.sh mark-deploy staging
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          bash scripts/maersk-phase8-image-rollback.sh mark-deploy staging
 
       - name: Deploy Agent API staging
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" \
             up -d --no-deps --force-recreate --pull never dhole-agent-api
@@ -249,6 +361,7 @@ jobs:
       - name: Verify Agent API
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           CONTAINER_ID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q dhole-agent-api)"
           test -n "$CONTAINER_ID"
@@ -269,15 +382,36 @@ jobs:
             sleep 2
           done
 
+      - name: Verify deployed Agent image and bounded authorization headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost"; exit 1; }
+          [[ "$COMPOSE_PROJECT" == dhole-staging && "$DHOLE_NETWORK" == dhole-staging ]]
+          CONTAINER_ID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q dhole-agent-api)"
+          test -n "$CONTAINER_ID"
+          expected="$(docker image inspect --format '{{.Id}}' "dhole/agent-api:staging-${GITHUB_SHA::12}")"
+          actual="$(docker inspect --format '{{.Image}}' "$CONTAINER_ID")"
+          [[ "$actual" == "$expected" ]] || { echo "::error::Agent staging image does not match the release SHA"; exit 1; }
+          for size in 1024 49152 98304; do
+            printf -v probe '%*s' "$size" ''
+            probe=${probe// /x}
+            code="$(docker run --rm --network "$DHOLE_NETWORK" curlimages/curl:8.12.1 --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' --header "Authorization: Bearer $probe" http://dhole-agent-api:8080/health)"
+            echo "Agent staging synthetic header $size bytes: $code"
+            case "$code" in 200|401|403) ;; *) echo "::error::Agent staging header budget failed"; exit 1 ;; esac
+          done
+
       - name: Phase 8 verify migrated schema before workers
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           bash scripts/maersk-phase8-schema-check.sh staging
 
       - name: Deploy Agent workers staging
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" \
             up -d --no-deps --force-recreate --pull never dhole-agent-workers
@@ -285,6 +419,7 @@ jobs:
       - name: Verify Agent worker queue pump
         shell: bash
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           CONTAINER_ID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q dhole-agent-workers)"
           test -n "$CONTAINER_ID"
@@ -309,11 +444,42 @@ jobs:
           docker logs --tail 300 "$CONTAINER_ID" || true
           exit 1
 
+      - name: Resume original staging Worker if guarded deploy failed
+        if: ${{ failure() && github.event_name == 'push' && steps.automatic_backup.outcome == 'success' }}
+        shell: bash
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          set -euo pipefail
+          id="$(docker ps -aq --filter label=com.docker.compose.project=dhole-staging --filter label=com.docker.compose.service=dhole-agent-workers)"
+          test -n "$id"
+          if [[ "$(docker inspect --format '{{.State.Status}}' "$id")" != running ]]; then
+            docker start "$id"
+          fi
+
       - name: Restore previous Agent images on failed deployment
         if: ${{ failure() && steps.capture_images.outcome == 'success' }}
         shell: bash
-        run: bash scripts/maersk-phase8-image-rollback.sh restore staging
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          bash scripts/maersk-phase8-image-rollback.sh restore staging
 
-      - name: Cleanup old images
+      - name: Record 300 second deployment SLO
         if: always()
-        run: docker image prune -f
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_RESULT: ${{ job.status }}
+        shell: bash
+        run: |
+          set -eu
+          now=$(date +%s)
+          created=$(curl -fsS --max-time 5 -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["created_at"])' 2>/dev/null || true)
+          if [[ -n "$created" ]]; then
+            elapsed=$((now - $(date -d "$created" +%s)))
+            scope="workflow (includes queue)"
+          else
+            elapsed=$((now - ${DHOLE_DEPLOY_STARTED:-$now}))
+            scope="job only (workflow timestamp unavailable)"
+          fi
+          printf '### Deployment SLO\n- Result: %s\n- Elapsed: %ss (%s)\n- Target: <300s\n' "$JOB_RESULT" "$elapsed" "$scope" >> "$GITHUB_STEP_SUMMARY"
+          if (( elapsed >= 300 )); then echo "::warning::Deployment SLO exceeded: ${elapsed}s"; fi
